@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lupo &amp; Neo Activity Scout</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Lupo &amp; Neo</p>
+        <h1>Find dog-friendly play spots and weather-ready activities.</h1>
+        <p class="subtitle">
+          Combine live weather insights with nearby parks, trails, and dog runs.
+          Save favorites and share them with your pack.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <button id="useLocationBtn" class="primary">Use my location</button>
+        <button id="shareFavoritesBtn" class="secondary">Share favorites</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2>Search anywhere</h2>
+        <form id="searchForm" class="search-form">
+          <label class="field">
+            <span>City, address, or landmark</span>
+            <input
+              type="text"
+              id="locationInput"
+              name="location"
+              placeholder="e.g., Austin, TX"
+              required
+            />
+          </label>
+          <label class="field">
+            <span>Radius</span>
+            <select id="radiusInput" name="radius">
+              <option value="2">2 km</option>
+              <option value="5" selected>5 km</option>
+              <option value="10">10 km</option>
+            </select>
+          </label>
+          <button type="submit" class="primary">Search</button>
+        </form>
+        <p class="hint">
+          Tip: Results come from OpenStreetMap. Use broad place names for more
+          options.
+        </p>
+      </section>
+
+      <section class="panel grid">
+        <article>
+          <div class="panel-heading">
+            <h2>Current weather</h2>
+            <p id="weatherLocation" class="muted">No location yet</p>
+          </div>
+          <div id="weatherSummary" class="card empty">Search to load weather</div>
+        </article>
+        <article>
+          <div class="panel-heading">
+            <h2>Suggested activities</h2>
+            <p class="muted">Tailored for whippets, sighthounds, and best buds</p>
+          </div>
+          <ul id="activitySuggestions" class="list empty">
+            <li>Weather insights needed</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>Nearby play areas</h2>
+          <p id="resultsMeta" class="muted">No search yet</p>
+        </div>
+        <div id="resultsList" class="list empty">
+          <p>Use the search or your current location to see play areas.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>Favorites</h2>
+          <p class="muted">Saved to this browser only</p>
+        </div>
+        <div id="favoritesList" class="list empty">
+          <p>No favorites yet. Save a few spots to keep track of them.</p>
+        </div>
+      </section>
+    </main>
+
+    <template id="placeTemplate">
+      <article class="card place-card">
+        <header>
+          <h3 class="place-name"></h3>
+          <p class="place-tags"></p>
+        </header>
+        <p class="place-distance"></p>
+        <div class="place-actions">
+          <a class="secondary small" target="_blank" rel="noopener" href="#">
+            Open in Maps
+          </a>
+          <button class="primary small"></button>
+        </div>
+      </article>
+    </template>
+
+    <dialog id="toast"></dialog>
+
+    <script src="script.js" type="module"></script>
+  </body>
+</html>

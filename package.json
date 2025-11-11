@@ -1,0 +1,27 @@
+{
+  "name": "lupo-and-neo",
+  "version": "1.0.0",
+  "description": "Lupo & Neo is a lightweight web application that helps dog guardians discover nearby play areas, check the live weather, and get activity ideas that fit current conditions. Users can save their favorite locations in the browser and share the curated list with friends.",
+  "main": "script.js",
+  "scripts": {
+    "dev": "http-server -p 4173",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidfleischmann/Lupo-and-Neo.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/davidfleischmann/Lupo-and-Neo/issues"
+  },
+  "homepage": "https://github.com/davidfleischmann/Lupo-and-Neo#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "http-server": "^14.1.1"
+  }
+}
