@@ -4,7 +4,7 @@ Lupo & Neo is a lightweight web application that helps dog guardians discover ne
 
 ## Features
 
-- **Location search & geolocation** – enter any city/landmark or let the browser use the current GPS location (via the Geolocation API).
+- **Location search, autocomplete & geolocation** – suggestions from Nominatim appear as you type, or let the browser use the current GPS location (via the Geolocation API).
 - **Live weather snapshot** – powered by [Open-Meteo](https://open-meteo.com/), showing temperature, “feels like”, wind, and precipitation.
 - **Dog-friendly activity suggestions** – heuristics adapt recommendations to the weather (hot, cold, windy, wet, calm).
 - **Nearby play areas** – data from [OpenStreetMap / Overpass API](https://overpass-api.de/) for dog parks, green areas, and playgrounds within a selectable radius.

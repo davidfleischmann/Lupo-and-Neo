@@ -13,8 +13,13 @@ test.describe('Lupo & Neo Activity Scout', () => {
       })
     ).toBeVisible();
 
-    await page.getByLabel('City, address, or landmark').fill('Austin, TX');
-    await page.getByRole('button', { name: 'Search' }).click();
+    await page.getByLabel('City, address, or landmark').fill('Aust');
+
+    const option = page
+      .getByRole('option', { name: /Austin, Texas, USA/ })
+      .first();
+    await expect(option).toBeVisible();
+    await option.click();
 
     await expect(
       page.getByRole('heading', { name: 'Central Bark Meadows' })

@@ -28,13 +28,27 @@
         <form id="searchForm" class="search-form">
           <label class="field">
             <span>City, address, or landmark</span>
-            <input
-              type="text"
-              id="locationInput"
-              name="location"
-              placeholder="e.g., Austin, TX"
-              required
-            />
+            <div class="autocomplete">
+              <input
+                type="text"
+                id="locationInput"
+                name="location"
+                placeholder="e.g., Austin, TX"
+                autocomplete="off"
+                aria-autocomplete="list"
+                aria-controls="suggestionsList"
+                aria-expanded="false"
+                role="combobox"
+                required
+              />
+              <ul
+                id="suggestionsList"
+                class="suggestions"
+                role="listbox"
+                aria-label="Location suggestions"
+                hidden
+              ></ul>
+            </div>
           </label>
           <label class="field">
             <span>Radius</span>
@@ -44,11 +58,19 @@
               <option value="10">10 km</option>
             </select>
           </label>
+          <button
+            type="button"
+            class="secondary"
+            id="detectLocationBtn"
+            aria-live="polite"
+          >
+            Detect automatically
+          </button>
           <button type="submit" class="primary">Search</button>
         </form>
         <p class="hint">
           Tip: Results come from OpenStreetMap. Use broad place names for more
-          options.
+          options, or tap “Detect automatically” to use your current location.
         </p>
       </section>
 

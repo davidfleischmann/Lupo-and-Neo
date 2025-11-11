@@ -114,6 +114,46 @@ main {
   font-weight: 600;
 }
 
+.autocomplete {
+  position: relative;
+}
+
+.suggestions {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  right: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: 0 18px 40px rgb(15 23 42 / 0.15);
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 10;
+}
+
+.suggestions li {
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.suggestions li:hover,
+.suggestions li.active {
+  background: rgba(47, 93, 255, 0.08);
+}
+
+.suggestions span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 input,
 select {
   font: inherit;

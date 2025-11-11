@@ -3,9 +3,12 @@ const NOMINATIM_HEADERS = {
   'Accept-Language': 'en',
   'User-Agent': 'LupoNeoActivityScout/1.0 (+https://github.com/davidfleischmann/Lupo-and-Neo)',
 };
+const AUTOCOMPLETE_MIN_CHARS = 3;
+const AUTOCOMPLETE_DEBOUNCE_MS = 300;
 
 const el = {
   useLocationBtn: document.getElementById('useLocationBtn'),
+  detectLocationBtn: document.getElementById('detectLocationBtn'),
   shareFavoritesBtn: document.getElementById('shareFavoritesBtn'),
   searchForm: document.getElementById('searchForm'),
   locationInput: document.getElementById('locationInput'),
@@ -18,6 +21,7 @@ const el = {
   favoritesList: document.getElementById('favoritesList'),
   toast: document.getElementById('toast'),
   placeTemplate: document.getElementById('placeTemplate'),
+  suggestionsList: document.getElementById('suggestionsList'),
 };
 
 const state = {
@@ -27,6 +31,8 @@ const state = {
   weather: null,
   places: [],
   favorites: loadFavorites(),
+  suggestions: [],
+  activeSuggestion: -1,
   loading: {
     weather: false,
     places: false,
@@ -34,6 +40,8 @@ const state = {
 };
 
 let toastTimer;
+let suggestionTimer;
+let suggestionAbortController;
 
 function init() {
   attachEvents();
@@ -41,20 +49,29 @@ function init() {
 }
 
 function attachEvents() {
-  el.useLocationBtn.addEventListener('click', handleUseLocation);
+  [el.useLocationBtn, el.detectLocationBtn]
+    .filter(Boolean)
+    .forEach((btn) => btn.addEventListener('click', handleUseLocation));
   el.searchForm.addEventListener('submit', handleSearchSubmit);
   el.resultsList.addEventListener('click', handlePlaceAction);
   el.favoritesList.addEventListener('click', handleFavoriteAction);
   el.shareFavoritesBtn.addEventListener('click', shareFavorites);
+  el.locationInput.addEventListener('input', handleLocationInput);
+  el.locationInput.addEventListener('keydown', handleSuggestionKeydown);
+  el.locationInput.addEventListener('blur', () => {
+    clearSuggestionTimer();
+    setTimeout(clearSuggestions, 120);
+  });
+  el.suggestionsList?.addEventListener('mousedown', handleSuggestionPointer);
 }
 
-async function handleUseLocation() {
+async function handleUseLocation(event) {
   if (!navigator.geolocation) {
     toast('Geolocation is unavailable in this browser.');
     return;
   }
-  el.useLocationBtn.disabled = true;
-  el.useLocationBtn.textContent = 'Locating…';
+  const triggerButton = event?.currentTarget;
+  setLocationButtonState(triggerButton, true);
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
       const { latitude, longitude } = pos.coords;
@@ -66,13 +83,11 @@ async function handleUseLocation() {
         label,
         radiusKm: parseInt(el.radiusInput.value, 10),
       });
-      el.useLocationBtn.disabled = false;
-      el.useLocationBtn.textContent = 'Use my location';
+      setLocationButtonState(triggerButton, false);
     },
     (err) => {
       toast(err.message || 'Unable to get your location.');
-      el.useLocationBtn.disabled = false;
-      el.useLocationBtn.textContent = 'Use my location';
+      setLocationButtonState(triggerButton, false);
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );
@@ -80,6 +95,7 @@ async function handleUseLocation() {
 
 async function handleSearchSubmit(event) {
   event.preventDefault();
+  clearSuggestions();
   const query = el.locationInput.value.trim();
   if (!query) {
     toast('Enter a location to search.');
@@ -103,6 +119,176 @@ async function handleSearchSubmit(event) {
     toast(error.message || 'Search failed.');
     setMeta('Search failed — try again.');
   }
+}
+
+function handleLocationInput(event) {
+  const query = event.target.value.trim();
+  clearSuggestionTimer();
+  if (query.length < AUTOCOMPLETE_MIN_CHARS) {
+    clearSuggestions();
+    return;
+  }
+  suggestionTimer = setTimeout(() => fetchSuggestions(query), AUTOCOMPLETE_DEBOUNCE_MS);
+}
+
+function handleSuggestionKeydown(event) {
+  if (!state.suggestions.length) return;
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    state.activeSuggestion =
+      state.activeSuggestion >= state.suggestions.length - 1
+        ? 0
+        : state.activeSuggestion + 1;
+    updateSuggestionHighlight();
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    state.activeSuggestion =
+      state.activeSuggestion <= 0
+        ? state.suggestions.length - 1
+        : state.activeSuggestion - 1;
+    updateSuggestionHighlight();
+  } else if (event.key === 'Enter' && state.activeSuggestion > -1) {
+    event.preventDefault();
+    selectSuggestion(state.activeSuggestion);
+  } else if (event.key === 'Escape') {
+    clearSuggestions();
+  }
+}
+
+function handleSuggestionPointer(event) {
+  const option = event.target.closest('li[data-index]');
+  if (!option) return;
+  event.preventDefault();
+  selectSuggestion(Number(option.dataset.index));
+}
+
+async function fetchSuggestions(query) {
+  try {
+    suggestionAbortController?.abort();
+  } catch (error) {
+    // ignore abort errors
+  }
+  suggestionAbortController = new AbortController();
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('q', query);
+  url.searchParams.set('format', 'json');
+  url.searchParams.set('limit', '5');
+  url.searchParams.set('addressdetails', '1');
+  try {
+    const res = await fetch(url.toString(), {
+      headers: NOMINATIM_HEADERS,
+      signal: suggestionAbortController.signal,
+    });
+    if (!res.ok) throw new Error('Suggestion lookup failed.');
+    const data = await res.json();
+    state.suggestions = data.map((item) => ({
+      id: item.place_id,
+      label: item.display_name,
+      subtitle: formatSuggestionSubtitle(item.address),
+      lat: Number(item.lat),
+      lon: Number(item.lon),
+    }));
+    state.activeSuggestion = -1;
+    renderSuggestions();
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    console.warn('Autocomplete failed', error);
+    clearSuggestions();
+  }
+}
+
+function formatSuggestionSubtitle(address = {}) {
+  const locality =
+    address.neighbourhood ||
+    address.suburb ||
+    address.city ||
+    address.town ||
+    address.village ||
+    address.county;
+  const region = address.state || address.region || address.country;
+  return [locality, region].filter(Boolean).join(', ');
+}
+
+function renderSuggestions() {
+  if (!el.suggestionsList) return;
+  el.suggestionsList.innerHTML = '';
+  if (!state.suggestions.length) {
+    el.suggestionsList.hidden = true;
+    if (el.locationInput) {
+      el.locationInput.setAttribute('aria-expanded', 'false');
+      el.locationInput.removeAttribute('aria-activedescendant');
+    }
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  state.suggestions.forEach((suggestion, index) => {
+    const item = document.createElement('li');
+    item.dataset.index = String(index);
+    item.setAttribute('role', 'option');
+    item.id = `suggestion-option-${index}`;
+    const primary = document.createElement('div');
+    primary.textContent = suggestion.label;
+    item.appendChild(primary);
+    if (suggestion.subtitle) {
+      const secondary = document.createElement('span');
+      secondary.textContent = suggestion.subtitle;
+      item.appendChild(secondary);
+    }
+    fragment.appendChild(item);
+  });
+  el.suggestionsList.appendChild(fragment);
+  el.suggestionsList.hidden = false;
+  el.locationInput?.setAttribute('aria-expanded', 'true');
+  updateSuggestionHighlight();
+}
+
+function updateSuggestionHighlight() {
+  const options = el.suggestionsList?.querySelectorAll('li') || [];
+  options.forEach((option, index) => {
+    const isActive = index === state.activeSuggestion;
+    option.classList.toggle('active', isActive);
+    option.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    if (isActive) {
+      el.locationInput?.setAttribute('aria-activedescendant', option.id);
+    }
+  });
+  if (state.activeSuggestion === -1) {
+    el.locationInput?.removeAttribute('aria-activedescendant');
+  }
+}
+
+function selectSuggestion(index) {
+  const suggestion = state.suggestions[index];
+  if (!suggestion) return;
+  clearSuggestionTimer();
+  el.locationInput.value = suggestion.label;
+  clearSuggestions();
+  const radiusKm = parseInt(el.radiusInput.value, 10);
+  runForCoordinates({
+    lat: suggestion.lat,
+    lon: suggestion.lon,
+    label: suggestion.label,
+    radiusKm,
+  });
+}
+
+function clearSuggestions() {
+  state.suggestions = [];
+  state.activeSuggestion = -1;
+  if (el.suggestionsList) {
+    el.suggestionsList.innerHTML = '';
+    el.suggestionsList.hidden = true;
+  }
+  if (el.locationInput) {
+    el.locationInput.setAttribute('aria-expanded', 'false');
+    el.locationInput.removeAttribute('aria-activedescendant');
+  }
+}
+
+function clearSuggestionTimer() {
+  if (!suggestionTimer) return;
+  clearTimeout(suggestionTimer);
+  suggestionTimer = null;
 }
 
 async function runForCoordinates({ lat, lon, label, radiusKm }) {
@@ -536,6 +722,18 @@ function setPlacesLoading(isLoading) {
 
 function setMeta(text) {
   el.resultsMeta.textContent = text;
+}
+
+function setLocationButtonState(button, isLoading) {
+  if (!button) return;
+  if (isLoading) {
+    button.dataset.originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Locating…';
+  } else {
+    button.disabled = false;
+    button.textContent = button.dataset.originalLabel || 'Use my location';
+  }
 }
 
 function toast(message) {
